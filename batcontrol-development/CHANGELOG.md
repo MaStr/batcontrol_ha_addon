@@ -100,6 +100,14 @@
   were split into quarters that summed up too high and shifted the PV curve by about half an
   hour. Each hour is now split so its energy stays exactly the same.
 
+- **REST API and MCP: every error uses the documented envelope** (#521): errors under
+  `/api/v1/` and on `/mcp` now always answer as `{"ok": false, "timestamp", "error", "detail"}`,
+  with the codes `unauthorized` (401), `not_found` (404), `method_not_allowed` (405) and
+  `invalid_query` (422). Before, a wrong token, an unknown path or an invalid parameter returned
+  a bare `{"detail": ...}`. **Relevant if you query the API from a script** and parse error
+  bodies. The sidebar dashboard now tells a proxy/ingress error apart from "no data yet", where
+  it used to show an empty page.
+
 ### Documentation
 
 - **Own `batcontrol_config.yaml`** (add-on docs): the add-on can run with a complete
