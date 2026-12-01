@@ -14,6 +14,45 @@
   10 s apart. `port`, `retry_attempts` and `retry_delay` must be whole numbers; invalid values
   are rejected with an error naming the key.
 
+- **TLS: no client certificate by default, missing files are named** (#512): the add-on used to
+  pre-fill `certfile: /ssl/certs/client.crt` and `keyfile: /ssl/certs/client.key` for `mqtt` and
+  `evcc`. Whoever only switched on `tls: true` got mutual TLS with files that do not exist. These
+  defaults are gone; `cafile` stays. With `tls: true` batcontrol now checks the configured files
+  at startup and stops with an error naming key and path, e.g.
+  `mqtt: certfile not found or not a file: /ssl/certs/client.crt` (before: a bare
+  `FileNotFoundError`). **Existing installations keep the old values:** if you use `tls: true`
+  without a client certificate, clear `certfile` and `keyfile` in the add-on configuration
+  (`mqtt` and `evcc`). New optional `ciphers` (OpenSSL cipher string, e.g. `ECDHE+AESGCM`) for
+  both sections; the default stays the ssl defaults of Python. The DOCS no longer list
+  `tls_version`, which batcontrol never supported.
+
+- **Configuration check for `battery_control` and `battery_control_expert`** (#515): values are
+  checked at startup, before anything is written to the inverter. Values outside the expected
+  limits are logged as `[Config]` warnings and batcontrol keeps running - e.g. a SoC limit of
+  `90` instead of `0.9`, a negative price difference, `round_price_digits` below 0 or
+  `production_offset_percent` above 2. Numbers stored as text (`"0.05"`) are accepted and
+  converted. `always_allow_discharge_limit` of `0` or below stops the startup, because it
+  disables the control logic; the MQTT/HA setter rejects `0` as well. The mode is set by the
+  environment variable `BATCONTROL_CONFIG_VALIDATION` (`warn` by default, `strict`); the add-on
+  does not offer it as an option and runs in `warn` mode.
+  **Add-on schema:** `always_allow_discharge_limit` now accepts 0.01 to 1.00 (was 0 to 1),
+  `round_price_digits` 0 or more, `soften_price_difference_on_charging_factor` 1 or more. A
+  stored `always_allow_discharge_limit` of `0` is rejected by the Supervisor after the update -
+  set it to a real limit, e.g. `0.9`. The other two only exclude values that never worked.
+
+- **Fronius Modbus: charge rates are converted against `WChaMax`** (#519, #496): the inverter's
+  charge rate registers are percentages of its own maximum (`WChaMax`), but batcontrol converted
+  against `max_grid_charge_rate`. With `max_grid_charge_rate: 5000` and a `WChaMax` of 17920 W, a
+  3000 W request became about 10.7 kW. `max_grid_charge_rate` is now only the upper limit of the
+  requested rate. **Who is affected:** `fronius-modbus` users whose `max_grid_charge_rate` is
+  below the hardware limit - grid charging now uses the intended rate, which is lower than
+  before. A warning is logged when `max_grid_charge_rate` is higher than `WChaMax`.
+
+- **Failed inverter restore is logged as error** (#513): if restoring the inverter settings at
+  shutdown failed, this was only logged at debug level, and the inverter stayed on batcontrol's
+  settings without a hint. It is now an ERROR naming the inverter. Fronius Gen24 attempts every
+  restore step (battery config, time-of-use, logout) even if one fails.
+
 ### New Features
 
 - **MQTT inverter: HA sensor for the charge limit** (#507): new diagnostic sensor "MQTT Inverter
@@ -50,6 +89,17 @@
   error. The fallback profile now ships inside the package. An empty `load_profile` is treated
   like a missing one.
 
+- **External commands no longer race the control cycle** (#514): MQTT `/set` commands, evcc
+  callbacks and the control cycle now run one after another under a lock. Before, an evcc
+  discharge block arriving during a cycle could be overwritten, and the battery discharged
+  despite the block for up to 3 minutes. MQTT `/set` commands are now applied a moment after
+  they arrive.
+
+- **15-minute resolution: PV forecast keeps its energy** (#520): with
+  `time_resolution_minutes: 15` and an hourly (or 30-minute) solar provider, the hourly values
+  were split into quarters that summed up too high and shifted the PV curve by about half an
+  hour. Each hour is now split so its energy stays exactly the same.
+
 ### Documentation
 
 - **Own `batcontrol_config.yaml`** (add-on docs): the add-on can run with a complete
@@ -62,6 +112,9 @@
 
 - Dashboard build tooling updated (vite, eslint, swagger-ui and others) (#502).
 - Add-on: removed the unused copy of `default_load_profile.csv` from the Dockerfile.
+- MQTT: paho-mqtt callback API v2, dependency `paho-mqtt>=2.2,<3` (#511). If the broker refuses
+  the connection, the reason is now logged.
+- Dashboard dependencies updated (vue, build tooling) (#517, #518).
 
 # Release 0.11.0 - Released on 17.11.2026
 
