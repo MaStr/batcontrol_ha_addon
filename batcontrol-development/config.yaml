@@ -1,6 +1,6 @@
 name: "Batcontrol-development"
 description: "(development) Controls the charging of the battery."
-version: "0.11.1dev2"
+version: "0.11.1dev3"
 slug: "batcontrol-development"
 init: false
 
@@ -145,10 +145,11 @@ options:
     password: password
     retry_attempts: 5 # optional, default: 5
     retry_delay: 10 # seconds, optional, default: 10
-    tls: false
+    tls: false # true requires cafile; certfile/keyfile only for mutual TLS
     cafile: /ssl/certs/ca-certificates.crt
-    certfile: /ssl/certs/client.crt
-    keyfile: /ssl/certs/client.key
+    # certfile: /ssl/certs/client.crt # mutual TLS only, together with keyfile
+    # keyfile: /ssl/certs/client.key # mutual TLS only, together with certfile
+    # ciphers: ECDHE+AESGCM # optional OpenSSL cipher string. Default: Python ssl default
     auto_discover_enable: true
     auto_discover_topic: homeassistant
     # grid_charge_lock_topic: hems/batcontrol/grid_charge_lock # optional: absolute external MQTT topic for a HEMS/grid-operator grid-charge lock signal (section 14a EnWG)
@@ -175,10 +176,11 @@ options:
     battery_halt_topic: evcc/site/bufferSoc # optional, for dynamic discharge limit control
     username: user
     password: password
-    tls: false
+    tls: false # true requires cafile; certfile/keyfile only for mutual TLS
     cafile: /ssl/certs/ca-certificates.crt
-    certfile: /ssl/certs/client.crt
-    keyfile: /ssl/certs/client.key
+    # certfile: /ssl/certs/client.crt # mutual TLS only, together with keyfile
+    # keyfile: /ssl/certs/client.key # mutual TLS only, together with certfile
+    # ciphers: ECDHE+AESGCM # optional OpenSSL cipher string. Default: Python ssl default
 schema:
   timezone: str #your time zone. not optional.
   time_resolution_minutes: list(15|60) # Time resolution for forecasts: 15 (quarter-hourly) or 60 (hourly).
@@ -190,7 +192,7 @@ schema:
                               # 'next' is a historical alias and behaves identically.
     min_price_difference: float(0,) # minimum price difference in Euro to justify charging your battery
     min_price_difference_rel: float(0,)?
-    always_allow_discharge_limit: float(0,1) # 0.00 to 1.00 above this SOC limit using energy from the battery is always allowed
+    always_allow_discharge_limit: float(0.01,1) # 0.01 to 1.00, 0 disables the control logic and stops startup. above this SOC limit using energy from the battery is always allowed
     max_charging_from_grid_limit: float(0,1) # 0.00 to 1.00 charging from the grid is only allowed until this SOC limit
     min_grid_charge_soc: float(0,1)? # optional 0.00 to 1.00 target to preserve/charge before expensive slots
     grid_charge_target_strategy: list(fixed|forecast)? # fixed = use min_grid_charge_soc unchanged; forecast = dynamic reserve (default: fixed)
@@ -209,12 +211,12 @@ schema:
     soften_price_difference_on_charging:
       bool # enable earlier charging based on a more relaxed calculation
       # future_price <= current_price-min_price_difference/soften_price_difference_on_charging_factor
-    soften_price_difference_on_charging_factor: int
+    soften_price_difference_on_charging_factor: int(1,)
     spread_grid_charge_over_charge_window: bool? # only with soften_price_difference_on_charging:
                                                  # spread grid charging over all following slots
                                                  # with a price <= current price (charging window)
                                                  # instead of the current slot only
-    round_price_digits: int # round price to n digits after the comma
+    round_price_digits: int(0,) # round price to n digits after the comma
     production_offset_percent: float(0,) # Adjust production forecast by a percentage (1.0 = 100%, 0.8 = 80%, etc.)
                                    # Useful for winter mode when solar panels are covered with snow
     preserve_min_grid_charge_soc: bool? # If true, also preserve min_grid_charge_soc as reserved energy during cheap/pre-expensive slots
@@ -302,8 +304,9 @@ schema:
     retry_delay: int?
     tls: bool
     cafile: str?
-    certfile: str?
-    keyfile: str?
+    certfile: str? # mutual TLS only, together with keyfile
+    keyfile: str? # mutual TLS only, together with certfile
+    ciphers: str? # optional OpenSSL cipher string, e.g. ECDHE+AESGCM. Default: Python ssl default
     auto_discover_enable: bool?
     auto_discover_topic: str?
     grid_charge_lock_topic: str? # optional: absolute external MQTT topic for a HEMS/grid-operator grid-charge lock signal (section 14a EnWG)
@@ -332,5 +335,6 @@ schema:
     password: str?
     tls: bool
     cafile: str?
-    certfile: str?
-    keyfile: str?
+    certfile: str? # mutual TLS only, together with keyfile
+    keyfile: str? # mutual TLS only, together with certfile
+    ciphers: str? # optional OpenSSL cipher string, e.g. ECDHE+AESGCM. Default: Python ssl default

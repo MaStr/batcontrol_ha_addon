@@ -85,11 +85,26 @@ https://mastr.github.io/batcontrol-dev/
 `min_price_difference:` 0.05 in EUR/kwH # minimum price difference to justify charging your battery. This reflects the wear and tear of your battery as well as the electrical losses in the charging/ discharging cycle. 0.05 to 0.10 is a good range.
 `min_price_difference_rel:` 0.10 # (optional) minimum price difference as a fraction of the current price. Helps to avoid charging at high prices with less efficiency.
 
-`always_allow_discharge_limit`: 0.90 # 0.00 to 1.00 above this SOC limit using energy from the battery is allowed regardless of other parameters. This value can be set lower to 1.00 if you want to ensure that always some capacity remains available in case the sun starts shining more than forecasted.
+`always_allow_discharge_limit`: 0.90 # 0.01 to 1.00 above this SOC limit using energy from the battery is allowed regardless of other parameters. This value can be set lower to 1.00 if you want to ensure that always some capacity remains available in case the sun starts shining more than forecasted. `0` would disable the control logic and is rejected.
 `max_charging_from_grid_limit`: 0.80 # 0.00 to 1.00 charging from the grid is only allowed until this SOC limit. Above this limit only Solar Power may be used to increase the charge level.
 `min_grid_charge_soc`: 0.55 # (optional) 0.00 to 1.00 SOC to preserve/charge before expensive slots.
 `grid_charge_target_strategy`: fixed # (optional) `fixed` uses `min_grid_charge_soc` unchanged, `forecast` keeps it as a reserve after expensive slots.
 `min_recharge_amount`: 100 # (optional) in Wh, start and minimum amount of energy to recharge the battery.
+
+#### Configuration check at startup
+
+batcontrol checks `battery_control` and `battery_control_expert` at startup:
+
+- Values outside the expected limits are logged as `[Config]` warnings, and batcontrol keeps
+  running. Typical case: `always_allow_discharge_limit: 90` instead of `0.9` - the SoC limits are
+  ratios (0.9 = 90 %), not percentages. Check the add-on log after changing these options.
+- `always_allow_discharge_limit` of `0` or below stops the startup with an error, because it
+  disables the control logic. The add-on schema already accepts only 0.01 to 1.00.
+- Numbers delivered as text (for example `"0.05"`, as the Home Assistant UI may store them) are
+  accepted and converted.
+- The check mode is set by the environment variable `BATCONTROL_CONFIG_VALIDATION` (`warn`, the
+  default, or `strict`, which also stops on unparsable values). The add-on does not offer this
+  setting; it always runs in `warn` mode.
 
 ### `peak_shaving:`
 
@@ -135,10 +150,10 @@ https://mastr.github.io/batcontrol-dev/features/peak-shaving/
 
 `charge_rate_multiplier`: 1.1 # Increase (>1) calculated charge rate to compensate charge inefficencies.
 `soften_price_difference_on_charging`: false # enable earlier charging based on a more relaxed calculation # future_price <= current_price-min_price_difference/soften_price_difference_on_charging_factor
-`soften_price_difference_on_charging_factor`: 5
+`soften_price_difference_on_charging_factor`: 5 # whole number, at least 1
 `spread_grid_charge_over_charge_window`: true # only with `soften_price_difference_on_charging` enabled: spread grid charging over all following slots with a price <= current price (the charging window) instead of the current slot only. Reduces the peak charge rate needed with short (e.g. 15-minute) price slots.
-`round_price_digits`: 4 # round price to n digits after the comma
-`production_offset_percent`: 1.0 # adjust the production forecast (1.0 = 100%, 0.8 = 80%). Useful in winter when the panels are covered with snow.
+`round_price_digits`: 4 # round price to n digits after the comma (0 or more)
+`production_offset_percent`: 1.0 # adjust the production forecast (1.0 = 100%, 0.8 = 80%). Useful in winter when the panels are covered with snow. It is a factor, not a percentage: values above 2.0 are logged as a warning.
 `preserve_min_grid_charge_soc`: false # if true, `min_grid_charge_soc` is also kept as reserved energy during cheap/pre-expensive slots
 `market_price_refresh_time`: "12:30" # (optional) UTC time "HH:MM" of a daily hard price refresh, to pick up newly published next-day prices (default: 12:30)
 `max_forecast_hours`: 0 # (optional) use at most this many hours of price and solar forecast, `0` = no limit (default: 0). Useful for providers with very long price forecasts (e.g. energyforecast.de, up to 96 h), where far-away prices are only a prediction.
@@ -157,6 +172,12 @@ https://mastr.github.io/batcontrol-dev/features/peak-shaving/
 Fronius Gen24 only (optional): `fronius_inverter_id` (default `"1"`), `fronius_controller_id` (default `"0"`).
 
 `fronius-modbus` only: `port` (default 502), `unit_id` (default 1), `revert_seconds` (default 0, seconds before reverting to the default mode).
+
+`fronius-modbus` and `max_grid_charge_rate`: the inverter's charge rate registers are percentages
+of its own maximum (`WChaMax`). batcontrol converts against that register and uses
+`max_grid_charge_rate` only as an upper limit for the requested rate. If `max_grid_charge_rate`
+is higher than `WChaMax`, a warning is logged at startup - lower it to the value of your
+hardware. If the inverter does not report `WChaMax`, `max_grid_charge_rate` is used as before.
 
 `mqtt` only: `min_soc` (default 5), `max_soc` (default 100), `cache_ttl` (default 120, seconds) and `base_topic`. See https://mastr.github.io/batcontrol-dev/integrations/mqtt-inverter/
 
@@ -260,14 +281,18 @@ Enables publishing of battery status and control messages via MQTT and integrate
 `password`: password # MQTT password
 `retry_attempts`: 5 # number of reconnect attempts before failing (optional, default: 5)
 `retry_delay`: 10 # seconds to wait between reconnect attempts (optional, default: 10)
-`tls`: true / false # enable TLS encryption
-`cafile`: /etc/ssl/certs/ca-certificates.crt # path to CA certificate
-`certfile`: /etc/ssl/certs/client.crt # client certificate (if required)
-`keyfile`: /etc/ssl/certs/client.key # client private key (if required)
-`tls_version`: tlsv1.2 # TLS version (default: tlsv1.2)
+`tls`: true / false # enable TLS encryption. `true` requires `cafile`
+`cafile`: /ssl/certs/ca-certificates.crt # path to the CA certificate
+`certfile`: /ssl/certs/client.crt # (optional) client certificate, **mutual TLS only** - set together with `keyfile`
+`keyfile`: /ssl/certs/client.key # (optional) client private key, **mutual TLS only** - set together with `certfile`
+`ciphers`: ECDHE+AESGCM # (optional) OpenSSL cipher string. Default: the ssl defaults of Python
 `auto_discover_enable`: true / false # enable MQTT discovery for Home Assistant
 `auto_discover_topic`: homeassistant # base topic for Home Assistant discovery messages
 `grid_charge_lock_topic`: hems/batcontrol/grid_charge_lock # optional: absolute topic (not nested below `topic`) for an external HEMS/grid-operator grid-charge lock signal (section 14a EnWG), mirrors evcc's "External Limit". Payload `1`/`true` blocks charging from the grid immediately, `0`/`false` (default) restores the previous limit.
+
+With `tls: true` batcontrol checks at startup that every configured file exists and stops with
+an error naming the key and path, e.g. `mqtt: certfile not found or not a file: /ssl/certs/client.crt`.
+Leave `certfile` and `keyfile` empty unless your broker requires client certificates.
 
 ### `api`:
 
@@ -312,12 +337,16 @@ Batcontrol can pause/disallow battery discharge while EV charging is active.
 `block_battery_while_charging`: true / false # if true, disallow battery discharge while EV is charging
 `username`: user # MQTT username
 `password`: password # MQTT password
-`tls`: true / false # enable TLS encryption
-`cafile`: /etc/ssl/certs/ca-certificates.crt # path to CA certificate
-`certfile`: /etc/ssl/certs/client.crt # client certificate (if required)
-`keyfile`: /etc/ssl/certs/client.key # client private key (if required)
-`tls_version`: tlsv1.2 # TLS version (default: tlsv1.2)
+`tls`: true / false # enable TLS encryption. `true` requires `cafile`
+`cafile`: /ssl/certs/ca-certificates.crt # path to the CA certificate
+`certfile`: /ssl/certs/client.crt # (optional) client certificate, **mutual TLS only** - set together with `keyfile`
+`keyfile`: /ssl/certs/client.key # (optional) client private key, **mutual TLS only** - set together with `certfile`
+`ciphers`: ECDHE+AESGCM # (optional) OpenSSL cipher string. Default: the ssl defaults of Python
 `battery_halt_topic`: evcc/site/bufferSoc # optional: topic that delivers SOC threshold below which the battery will be locked
+
+With `tls: true` batcontrol checks at startup that every configured file exists and stops with
+an error naming the key and path, e.g. `evcc: certfile not found or not a file: /ssl/certs/client.crt`.
+Leave `certfile` and `keyfile` empty unless your broker requires client certificates.
 
 ## Persistent data and caches
 
