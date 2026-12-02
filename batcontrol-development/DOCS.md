@@ -82,7 +82,7 @@ https://mastr.github.io/batcontrol-dev/
 
 `type`: default # logic type. `default` is the recommended standard logic, `next` is a historical alias kept for existing configurations and behaves identically.
 
-`min_price_difference:` 0.05 in EUR/kwH # minimum price difference to justify charging your battery. This reflects the wear and tear of your battery as well as the electrical losses in the charging/ discharging cycle. 0.05 to 0.10 is a good range.
+`min_price_difference:` 0.05 in currency/kWh (see `utility.currency`) # minimum price difference to justify charging your battery. This reflects the wear and tear of your battery as well as the electrical losses in the charging/ discharging cycle. 0.05 to 0.10 is a good range.
 `min_price_difference_rel:` 0.10 # (optional) minimum price difference as a fraction of the current price. Helps to avoid charging at high prices with less efficiency.
 
 `always_allow_discharge_limit`: 0.90 # 0.01 to 1.00 above this SOC limit using energy from the battery is allowed regardless of other parameters. This value can be set lower to 1.00 if you want to ensure that always some capacity remains available in case the sun starts shining more than forecasted. `0` would disable the control logic and is rejected.
@@ -134,7 +134,13 @@ each be switched off:
 `solar_cap_active`: false # solar feed-in limit rule: absorb PV power above `feed_in_limit_w`
 
 `allow_full_battery_after`: 14 # Hour 0-23 by which the battery should be full (time rule). Set it to the hour your PV peak is over.
-`price_limit`: 0.05 # EUR/kWh cheap-slot threshold for the price rule. -1 disables the price rule component.
+`price_limit`: 0.05 # currency/kWh cheap-slot threshold for the price rule. Every value is a real threshold, including negative ones. To switch the price rule off, set `price_active: false` or leave `price_limit` empty.
+
+> **Changed in 0.11.1:** `price_limit: -1` no longer switches the price rule off. It is now a
+> real threshold of -1 per kWh, which matters for currencies where prices below -1 occur (SEK,
+> NOK). Saved options are kept on update, so if you stored `-1` to disable the rule, set
+> `price_active: false` or clear `price_limit`. `price_active` can also be switched at runtime
+> via MQTT (`peak_shaving/price_active`, a switch in Home Assistant).
 
 `feed_in_limit_w`: 0 # Watt grid feed-in power limit for the solar rule. 0 = neutral/off. For the German Solarspitzengesetz use 60% of installed power, i.e. 0.6 * kWp * 1000 (6000 for a 10 kWp plant).
 `feed_in_limit_headroom`: 1.0 # Safety factor >= 1.0 applied to the forecast surplus (solar rule). Raise it to about 1.1 if you still observe curtailment.
@@ -156,7 +162,7 @@ https://mastr.github.io/batcontrol-dev/features/peak-shaving/
 `production_offset_percent`: 1.0 # adjust the production forecast (1.0 = 100%, 0.8 = 80%). Useful in winter when the panels are covered with snow. It is a factor, not a percentage: values above 2.0 are logged as a warning.
 `preserve_min_grid_charge_soc`: false # if true, `min_grid_charge_soc` is also kept as reserved energy during cheap/pre-expensive slots
 `market_price_refresh_time`: "12:30" # (optional) UTC time "HH:MM" of a daily hard price refresh, to pick up newly published next-day prices (default: 12:30)
-`max_forecast_hours`: 0 # (optional) use at most this many hours of price and solar forecast, `0` = no limit (default: 0). Useful for providers with very long price forecasts (e.g. energyforecast.de, up to 96 h), where far-away prices are only a prediction.
+`max_forecast_hours`: 24 # (optional) use at most this many hours of price and solar forecast, `0` = no limit (default: 24). A longer horizon makes batcontrol hold the battery for expensive slots one or two days ahead, mostly in winter, which costs standby power the logic does not account for. Details: https://mastr.github.io/batcontrol-dev/features/battery-control-expert/
 
 ### `inverter:`
 
@@ -186,13 +192,14 @@ Outage handling (optional): `enable_resilient_wrapper` (default true), `outage_t
 ### `utility`:
 
 `type`: your electricity provider. Currently supported: `tibber`, `awattar_at`, `awattar_de`, `evcc`, `energyforecast`, `energyforecast_total_price`, `tariff_zones`
+`currency`: EUR # (optional) ISO 4217 code of your tariff prices, e.g. `SEK` or `NOK` for Tibber in Sweden or Norway (default: `EUR`). **Label only:** batcontrol never converts prices. It sets the unit in the dashboard, the API (`<currency>/kWh`) and the Home Assistant entities. All price settings (`min_price_difference`, `price_limit`, `tariff_zone_*`) are in this currency.
 `api_token`: Zz-YOURAPIKEYYOURAPIKEYXXXXX # only required for tibber, energyforecast and energyforecast_total_price, ignored for awattar
 `market_zone`: DE # optional, energyforecast and energyforecast_total_price only: DE/LU (both -> DE-LU, default), AT, FR, NL, BE, PL, DK1, DK2
 `url`: http://evcc.local:7070/api/tariff/grid # only required for evcc
 `vat`: 0.20 # only required for awattar and energyforecast, ignored for tibber
 `fees`: 0.015 # only required for awattar and energyforecast, ignored for tibber
 `markup`: 0.03 # only required for awattar and energyforecast, ignored for tibber
-`tariff_zone_1`, `zone_1_hours`, `tariff_zone_2`, `zone_2_hours`, `tariff_zone_3`, `zone_3_hours`: only for `tariff_zones`. Prices in EUR/kWh including VAT and fees, hours as ranges or singles, e.g. `"7-22"` or `"0-5,6,7"`. Zones 1 and 2 must cover all 24 hours, zone 3 is optional and must not overlap.
+`tariff_zone_1`, `zone_1_hours`, `tariff_zone_2`, `zone_2_hours`, `tariff_zone_3`, `zone_3_hours`: only for `tariff_zones`. Prices in currency/kWh including VAT and fees, hours as ranges or singles, e.g. `"7-22"` or `"0-5,6,7"`. Zones 1 and 2 must cover all 24 hours, zone 3 is optional and must not overlap.
 Tibber provides the personal prices directly via the API. So you need the api_token to get the price for YOUR home.
 Awattar only provides the EPEX Spot prices via the API. So the final price is calculated in the software using this formula:
 (Spotprice x (1 + markup) + fees) x (1 + VAT)
