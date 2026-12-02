@@ -2,7 +2,26 @@
 
 ## What's Changed
 
+### Breaking Changes
+
+- **Peak shaving: `price_limit: -1` no longer disables the price rule** (#522): `-1` was
+  documented as the off-value, but the logic treated it as a normal threshold that only happened
+  to never match in EUR. In SEK or NOK prices below -1 do occur. Every value is now a real
+  threshold. To switch the price rule off, set `price_active: false` or clear `price_limit`.
+  **Saved options are kept on update:** if you stored `-1` to disable the price rule, change it
+  now. New MQTT switch `peak_shaving/price_active` (HA `switch` entity) to turn the price rule on
+  and off at runtime. An unset limit is published as `None` (HA shows *unknown*) instead of
+  `-1`, and the HA number for `price_limit` is a text box with limits of +-1000 instead of -1..1.
+
 ### Behaviour Changes
+
+- **`max_forecast_hours` defaults to 24 hours** (#527): before, the whole price and solar
+  forecast was used (`0` = no limit). A long horizon holds the battery for expensive slots one
+  or two days ahead, mostly in winter, and costs standby power the logic does not account for;
+  a year simulation upstream finds 16-24 h close to the best value. The add-on now pre-fills
+  `24`. **Existing installations keep their stored value** (the old add-on default was `0`):
+  set `max_forecast_hours` to `24` to follow the new default, or keep `0` for the unlimited
+  horizon.
 
 - **Unreachable MQTT broker: retry, then stop with an error** (#505): if the broker could not be
   reached at startup (e.g. the add-on starts before Mosquitto), batcontrol crashed with a
@@ -54,6 +73,14 @@
   restore step (battery config, time-of-use, logout) even if one fails.
 
 ### New Features
+
+- **Currency for all prices** (#523): new option `utility.currency` (ISO 4217, default `EUR`),
+  e.g. `SEK` or `NOK` for Tibber users. It is a label only, prices are never converted. The
+  dashboard, the API (`unit` = `<currency>/kWh`, `currency` in `/config` and `/current`) and the
+  HA entities `Peak Shaving Price Limit`, `Min Price Difference` and `Min Dynamic Price
+  Difference` use it. These three HA entities no longer have `device_class: monetary`, because
+  Home Assistant does not accept a unit like `EUR/kWh` for it. The add-on schema accepts three
+  letters; batcontrol upper-cases the value.
 
 - **MQTT inverter: HA sensor for the charge limit** (#507): new diagnostic sensor "MQTT Inverter
   N Command Limit Battery Charge Rate" for `command/limit_battery_charge_rate`. The MQTT
@@ -122,7 +149,8 @@
 - Add-on: removed the unused copy of `default_load_profile.csv` from the Dockerfile.
 - MQTT: paho-mqtt callback API v2, dependency `paho-mqtt>=2.2,<3` (#511). If the broker refuses
   the connection, the reason is now logged.
-- Dashboard dependencies updated (vue, build tooling) (#517, #518).
+- Dashboard dependencies updated (vue, build tooling, security fixes for cross-spawn, glob and
+  minimatch) (#517, #518, #524, #525, #526).
 
 # Release 0.11.0 - Released on 17.11.2026
 

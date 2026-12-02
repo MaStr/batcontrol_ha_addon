@@ -37,7 +37,7 @@ options:
     type: default # Logic type: 'default' is the recommended standard logic.
                   # 'next' is a historical alias kept for existing configurations
                   # and behaves identically.
-    min_price_difference: 0.05 # minimum price difference in Euro to justify charging your battery
+    min_price_difference: 0.05 # minimum price difference in currency/kWh to justify charging your battery
     min_price_difference_rel:
       0.10 # Percentage (in decimal) of the current price to justify charging your battery
       #    _rel helps to avoid charging at high prices with less efficiency
@@ -52,7 +52,7 @@ options:
     price_active: true # price rule: reserve capacity for cheap-price PV windows
     solar_cap_active: false # solar feed-in limit rule: absorb PV power above feed_in_limit_w
     allow_full_battery_after: 14 # Hour (0-23) - battery should be full by this hour (time rule)
-    price_limit: 0.05 # Euro/kWh - cheap-slot threshold (price rule); -1 disables the price rule component
+    price_limit: 0.05 # currency/kWh - cheap-slot threshold (price rule); every value is real, switch off via price_active
     feed_in_limit_w: 0 # Watt - grid feed-in power limit (solar rule). 0 = neutral/off.
                        # German Solarspitzengesetz: 60% of installed power, e.g. 0.6 * kWp * 1000
     feed_in_limit_headroom: 1.0 # Safety factor >= 1.0 on the forecast surplus (solar rule); 1.1 if curtailment is observed
@@ -73,7 +73,7 @@ options:
     # market_price_refresh_time: "12:30" # UTC time for a daily hard price refresh.
     #   Use this to pick up newly published next-day prices (e.g. EPEX Spot ~12:00 UTC).
     #   Format: "HH:MM". Default: "12:30".
-    max_forecast_hours: 0 # use at most this many hours of forecast, 0 = no limit. Default: 0
+    max_forecast_hours: 24 # use at most this many hours of forecast, 0 = no limit. Default: 24
 
   inverter:
     type: dummy #currently only fronius_gen24 supported
@@ -90,15 +90,16 @@ options:
     # retry_backoff_seconds: 60 # Optional: Seconds to wait before retrying after failure (default: 60)
   utility:
     type: awattar_de #tibber, awattar_at, awattar_de, evcc, energyforecast, energyforecast_total_price, tariff_zones
+    currency: EUR # ISO 4217 code of the tariff prices, label only (dashboard, API, HA units). Default: EUR
     api_token: Zz-YOURAPIKEYYOURAPIKEYXXXXX # only required for tibber, energyforecast, energyforecast_total_price
     # market_zone: DE # optional for energyforecast/energyforecast_total_price: DE/LU (both -> DE-LU, default), AT, FR, NL, BE, PL, DK1, DK2
     url: http://evcc.local:7070/api/tariff/grid # only required for evcc
     vat: 0.19 # only required for awattar and energyforecast
     fees: 0.015 # only required for awattar and energyforecast
     markup: 0.03 # only required for awattar and energyforecast
-    # tariff_zone_1: 0.2733 # only required for tariff_zones, Euro/kWh incl. vat/fees (peak hours)
+    # tariff_zone_1: 0.2733 # only required for tariff_zones, currency/kWh incl. vat/fees (peak hours)
     # zone_1_hours: "7-22" # only required for tariff_zones, hours assigned to zone 1; supports ranges (7-22), singles (7), or mixed (0-5,6,7)
-    # tariff_zone_2: 0.1734 # only required for tariff_zones, Euro/kWh incl. vat/fees (off-peak hours)
+    # tariff_zone_2: 0.1734 # only required for tariff_zones, currency/kWh incl. vat/fees (off-peak hours)
     # zone_2_hours: "0-6,23" # only required for tariff_zones, hours assigned to zone 2 (must cover remaining hours)
     # tariff_zone_3: 0.2100 # optional for tariff_zones, third zone price
     # zone_3_hours: "17-20" # optional for tariff_zones, hours for zone 3 (must not overlap with zone 1 or 2)
@@ -190,7 +191,7 @@ schema:
   battery_control:
     type: list(default|next)? # Logic type: 'default' is the recommended standard logic;
                               # 'next' is a historical alias and behaves identically.
-    min_price_difference: float(0,) # minimum price difference in Euro to justify charging your battery
+    min_price_difference: float(0,) # minimum price difference in currency/kWh to justify charging your battery
     min_price_difference_rel: float(0,)?
     always_allow_discharge_limit: float(0.01,1) # 0.01 to 1.00, 0 disables the control logic and stops startup. above this SOC limit using energy from the battery is always allowed
     max_charging_from_grid_limit: float(0,1) # 0.00 to 1.00 charging from the grid is only allowed until this SOC limit
@@ -203,7 +204,7 @@ schema:
     price_active: bool? # price rule switch (default: true)
     solar_cap_active: bool? # solar feed-in limit rule switch (default: false)
     allow_full_battery_after: int(0,23)? # Hour (0-23) - battery should be full by this hour (default: 14)
-    price_limit: float? # Euro/kWh - cheap-price threshold, used when price_active is true
+    price_limit: float? # currency/kWh - cheap-price threshold, used when price_active is true. Every value is real; empty = no limit
     feed_in_limit_w: float(0,)? # Watt - grid feed-in power limit for the solar rule (default: 0 = neutral)
     feed_in_limit_headroom: float(1,)? # Safety factor >= 1.0 on forecast surplus for the solar rule (default: 1.0)
   battery_control_expert:
@@ -221,7 +222,7 @@ schema:
                                    # Useful for winter mode when solar panels are covered with snow
     preserve_min_grid_charge_soc: bool? # If true, also preserve min_grid_charge_soc as reserved energy during cheap/pre-expensive slots
     market_price_refresh_time: str? # UTC time "HH:MM" for a daily hard price refresh (default: "12:30")
-    max_forecast_hours: float(0,)? # use at most this many hours of forecast, 0 = no limit (default: 0)
+    max_forecast_hours: float(0,)? # use at most this many hours of forecast, 0 = no limit (default: 24)
   inverter:
     type: list(fronius_gen24|fronius-modbus|dummy|mqtt)
     address: str? # the local IP of your inverter. Required for fronius_gen24
@@ -245,17 +246,18 @@ schema:
     retry_backoff_seconds: int(1,)? # Seconds to wait before retrying after failure (default: 60)
   utility:
     type: list(tibber|awattar_at|awattar_de|evcc|energyforecast|energyforecast_total_price|tariff_zones)
+    currency: match(^[A-Za-z]{3}$)? # ISO 4217 code of the tariff prices, label only (default: EUR)
     api_token: password? # only required for tibber, energyforecast, energyforecast_total_price
     market_zone: str? # optional for energyforecast/energyforecast_total_price (default: DE; DE/LU -> DE-LU)
     url: str? # only required for evcc
     vat: float(0,10)? # only required for awattar and energyforecast
     fees: float(0,10)? # only required for awattar and energyforecast
     markup: float(0,10)? # only required for awattar and energyforecast
-    tariff_zone_1: float(0,)? # only required for tariff_zones, Euro/kWh incl. vat/fees
+    tariff_zone_1: float(0,)? # only required for tariff_zones, currency/kWh incl. vat/fees
     zone_1_hours: str? # only required for tariff_zones, hours assigned to zone 1
-    tariff_zone_2: float(0,)? # only required for tariff_zones, Euro/kWh incl. vat/fees
+    tariff_zone_2: float(0,)? # only required for tariff_zones, currency/kWh incl. vat/fees
     zone_2_hours: str? # only required for tariff_zones, hours assigned to zone 2
-    tariff_zone_3: float(0,)? # optional for tariff_zones, Euro/kWh incl. vat/fees
+    tariff_zone_3: float(0,)? # optional for tariff_zones, currency/kWh incl. vat/fees
     zone_3_hours: str? # optional for tariff_zones, hours assigned to zone 3
   dynamic_network_fees:
     enabled: bool? # Enable/disable dynamic network fees (default: false)
