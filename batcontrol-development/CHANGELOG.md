@@ -74,6 +74,19 @@
 
 ### New Features
 
+- **Schedule preview for the next 24 hours** (#528): the dashboard in the sidebar has a new tile
+  **SCHEDULE 24H** - one box per hour (current hour plus 24) with the mode batcontrol is
+  expected to choose and the simulated state of charge as a line above. Colours: amber = grid
+  charge, red = discharge blocked, turquoise = PV charge limited (e.g. peak shaving), green =
+  discharge allowed. Tap or hover an hour for its four quarters. Every 15 minutes batcontrol runs
+  its real logic once per upcoming slot, starting from the current SoC, with an ideal battery
+  (no losses, within MIN/MAX SoC). The plan ends with the forecast - before the day-ahead prices
+  are out usually at midnight; hours with less than 4 h of forecast left are dimmed. Active
+  interventions (mode set via API, evcc discharge block, grid charge lock) are ignored and named
+  in a note. The preview never changes what batcontrol does and does not talk to the inverter.
+  Also available as REST `GET /api/v1/schedule` and MCP tool `batcontrol_get_schedule`; not
+  published on MQTT.
+
 - **Currency for all prices** (#523): new option `utility.currency` (ISO 4217, default `EUR`),
   e.g. `SEK` or `NOK` for Tibber users. It is a label only, prices are never converted. The
   dashboard, the API (`unit` = `<currency>/kWh`, `currency` in `/config` and `/current`) and the
@@ -149,6 +162,8 @@
 - Add-on: removed the unused copy of `default_load_profile.csv` from the Dockerfile.
 - MQTT: paho-mqtt callback API v2, dependency `paho-mqtt>=2.2,<3` (#511). If the broker refuses
   the connection, the reason is now logged.
+- Logging: with `log_everything: false` the chatty loggers `mcp` (one line per MCP request) and
+  `sse_starlette.sse` are now also limited to warnings (#528).
 - Dashboard dependencies updated (vue, build tooling, security fixes for cross-spawn, glob and
   minimatch) (#517, #518, #524, #525, #526).
 

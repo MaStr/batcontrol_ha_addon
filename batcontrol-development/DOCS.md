@@ -75,7 +75,7 @@ https://mastr.github.io/batcontrol-dev/
 `timezone:` Europe/Berlin your time zone. not optional.
 `time_resolution_minutes:` 60 # time resolution of the forecasts: `15` (quarter-hourly) or `60` (hourly, default).
 `loglevel:` Verbosity of the add-on logs (`debug`, `info`, `warning`, `error`).
-`log_everything:` false # if false, debug messages from `fronius.auth` and `urllib3.connectionpool` are suppressed.
+`log_everything:` false # if false, chatty libraries (`fronius.auth`, `urllib3`, `websockets`, `mcp`, `sse_starlette`) log only warnings or info.
 `max_logfile_size:` 100 # in kB
 
 ### `battery_control:`
