@@ -59,6 +59,19 @@
   stored `always_allow_discharge_limit` of `0` is rejected by the Supervisor after the update -
   set it to a real limit, e.g. `0.9`. The other two only exclude values that never worked.
 
+- **Unusable configuration stops before the inverter is touched** (#530, #531): some settings were
+  only checked after batcontrol had connected to the inverter. With Fronius Gen24, a typo such as
+  `min_grid_charge_soc: 55` instead of `0.55` stopped batcontrol with a traceback and left the
+  inverter settings changed. The configuration check is now the first step at startup and also
+  covers `time_resolution_minutes`, `timezone`, `peak_shaving`, `inverter` and, if enabled, `mqtt`
+  and `evcc` (including the TLS files). All findings are reported at once with the prefix
+  `[Config]`; values batcontrol cannot start with are logged as `CRITICAL` with the key name. The
+  solar and consumption forecast providers are also set up before the inverter, so a wrong
+  provider name or an unreachable Home Assistant no longer leaves the inverter changed.
+  Configurations that worked before keep working. Numbers stored as text are now also accepted in
+  `peak_shaving` and for the numeric inverter settings (e.g. charge rates, `capacity`, SoC
+  limits), and `market_price_refresh_time: "7:05"` is used as `07:05`.
+
 - **Fronius Modbus: charge rates are converted against `WChaMax`** (#519, #496): the inverter's
   charge rate registers are percentages of its own maximum (`WChaMax`), but batcontrol converted
   against `max_grid_charge_rate`. With `max_grid_charge_rate: 5000` and a `WChaMax` of 17920 W, a
@@ -139,6 +152,17 @@
   `time_resolution_minutes: 15` and an hourly (or 30-minute) solar provider, the hourly values
   were split into quarters that summed up too high and shifted the PV curve by about half an
   hour. Each hour is now split so its energy stays exactly the same.
+
+- **Invalid forecast values are no longer used** (#529): a NaN or infinite value in the price, solar
+  or consumption forecast went into the logic unnoticed, and expensive hours could be missed. It
+  is now handled like a missing forecast: batcontrol keeps the current mode at first and then
+  falls back to allowing discharge. The log names the forecast and the affected slots.
+
+- **Peak shaving: PV charge limit before the cheap window was too low** (#529): the price rule
+  counted the current slot in full, even if only a few minutes of it were left, so the allowed
+  energy was not used up. The current slot now counts with its remaining time. Example with
+  60-minute slots, 2000 Wh allowed and the cheap window starting after the next slot: at 12:45
+  the limit is 1600 W instead of 1000 W.
 
 - **REST API and MCP: every error uses the documented envelope** (#521): errors under
   `/api/v1/` and on `/mcp` now always answer as `{"ok": false, "timestamp", "error", "detail"}`,

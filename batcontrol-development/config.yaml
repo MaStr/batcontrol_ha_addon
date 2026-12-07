@@ -1,6 +1,6 @@
 name: "Batcontrol-development"
 description: "(development) Controls the charging of the battery."
-version: "0.11.1dev4"
+version: "0.11.1dev5"
 slug: "batcontrol-development"
 init: false
 

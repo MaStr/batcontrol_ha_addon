@@ -93,12 +93,17 @@ https://mastr.github.io/batcontrol-dev/
 
 #### Configuration check at startup
 
-batcontrol checks `battery_control` and `battery_control_expert` at startup:
+The first thing batcontrol does at startup is to check `time_resolution_minutes`, `timezone`,
+`battery_control`, `battery_control_expert`, `peak_shaving`, `inverter` and, if enabled, `mqtt` and
+`evcc`. All findings are logged at once with the prefix `[Config]`:
 
 - Values outside the expected limits are logged as `[Config]` warnings, and batcontrol keeps
   running. Typical case: `always_allow_discharge_limit: 90` instead of `0.9` - the SoC limits are
   ratios (0.9 = 90 %), not percentages. Check the add-on log after changing these options.
-- `always_allow_discharge_limit` of `0` or below stops the startup with an error, because it
+- Values batcontrol cannot start with stop the startup, for example `min_grid_charge_soc: 55`
+  instead of `0.55`, an unknown `timezone` or a missing TLS file. The log names the key (level
+  `CRITICAL`), and the inverter settings stay untouched.
+- `always_allow_discharge_limit` of `0` or below also stops the startup, because it
   disables the control logic. The add-on schema already accepts only 0.01 to 1.00.
 - Numbers delivered as text (for example `"0.05"`, as the Home Assistant UI may store them) are
   accepted and converted.
