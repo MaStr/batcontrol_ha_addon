@@ -164,6 +164,27 @@
   60-minute slots, 2000 Wh allowed and the cheap window starting after the next slot: at 12:45
   the limit is 1600 W instead of 1000 W.
 
+- **evcc: discharge block ends when evcc stops confirming it** (#535, #534): a block set by
+  `charging: true` was only lifted by `charging: false` or by evcc going `offline`. If evcc
+  disappeared without an `offline` (e.g. the broker went down at the same time) or batcontrol
+  had missed the `online`, the battery stayed blocked until a restart. evcc repeats `charging`
+  and `connected` on every loadpoint update (every 30 s per loadpoint with the default evcc
+  `interval`); a `true` that is not repeated for **10 minutes** is now ignored, so the block ends
+  10 to 13 minutes after the last update and the original limits are restored. An outdated
+  `connected` no longer suspends peak shaving forever, and `offline` lifts the block even without
+  a previous `online`. The next `true` sets the block again. **Note:** evcc `interval` x number of
+  active loadpoints (heat pumps included) has to stay well below 10 minutes. An error while
+  handling an evcc message no longer stops the evcc connection, and the `bufferSoc` limit is set
+  even if setting the block fails.
+
+- **Inverter settings are restored on any startup failure** (#532, #533): only a failed MQTT or
+  evcc broker connection restored the inverter. Any other error after the inverter was set up,
+  e.g. a connection lost while reading the capacity, left grid charging enabled. batcontrol now
+  restores the inverter settings whenever the startup fails, also when the add-on is stopped
+  while it waits for the broker. Fronius Gen24: if enabling grid charging was applied but the
+  reply was lost, the settings are restored as well, and the reason is logged. A stop during
+  startup is logged as info, not as an error.
+
 - **REST API and MCP: every error uses the documented envelope** (#521): errors under
   `/api/v1/` and on `/mcp` now always answer as `{"ok": false, "timestamp", "error", "detail"}`,
   with the codes `unauthorized` (401), `not_found` (404), `method_not_allowed` (405) and
@@ -190,6 +211,7 @@
   `sse_starlette.sse` are now also limited to warnings (#528).
 - Dashboard dependencies updated (vue, build tooling, security fixes for cross-spawn, glob and
   minimatch) (#517, #518, #524, #525, #526).
+- Dashboard dependencies updated (vue, vite, @vitejs/plugin-vue, eslint-plugin-vue) (#536, #537).
 
 # Release 0.11.0 - Released on 17.11.2026
 

@@ -360,6 +360,11 @@ With `tls: true` batcontrol checks at startup that every configured file exists 
 an error naming the key and path, e.g. `evcc: certfile not found or not a file: /ssl/certs/client.crt`.
 Leave `certfile` and `keyfile` empty unless your broker requires client certificates.
 
+batcontrol relies on evcc repeating `charging` on every loadpoint update. If a `true` is not
+repeated for 10 minutes (e.g. evcc is gone without an `offline` message), the discharge block
+ends. Keep evcc's `interval` x number of active loadpoints well below 10 minutes. Details:
+https://mastr.github.io/batcontrol/integrations/evcc-connection/#when-evcc-stops-sending-updates
+
 ## Persistent data and caches
 
 Batcontrol saves the latest raw responses of the solar forecast and API tariff providers in
