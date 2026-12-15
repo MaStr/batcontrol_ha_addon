@@ -1,6 +1,6 @@
 name: "Batcontrol-development"
 description: "(development) Controls the charging of the battery."
-version: "0.11.1dev6"
+version: "0.11.1dev7"
 slug: "batcontrol-development"
 init: false
 
@@ -238,7 +238,7 @@ schema:
     max_grid_charge_rate: float(1,) # Watt, required for all inverter types, 5000 is pre-filled as a suggestion
     port: int(1,65535)? # (fronius-modbus) Modbus TCP port (default: 502)
     unit_id: int(1,)? # (fronius-modbus) Modbus unit ID (default: 1)
-    revert_seconds: int(0,)? # (fronius-modbus) seconds before reverting to default mode (default: 0)
+    revert_seconds: int(0,28800)? # (fronius-modbus) s without Modbus contact until the inverter drops the limits, 0..28800, 0 = off (default: 0)
     fronius_inverter_id: str? # Optional: ID of the inverter in Fronius API (default: '1')
     fronius_controller_id: str? # Optional: ID of the controller in Fronius API (default: '0')
     enable_resilient_wrapper: bool? # Enable resilient wrapper for graceful outage handling (default: true)

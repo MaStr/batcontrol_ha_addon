@@ -85,6 +85,40 @@
   settings without a hint. It is now an ERROR naming the inverter. Fronius Gen24 attempts every
   restore step (battery config, time-of-use, logout) even if one fails.
 
+- **Fronius Modbus: `revert_seconds` limited to 0..28800** (#556, #541): the inverter accepts its
+  revert timer (`InOutWRte_RvrtTms`) only from 0 to 28800 seconds (8 hours) and refused larger
+  values with Modbus exception 3. batcontrol accepted them, started fine and then failed every
+  force-charge, avoid-discharge and charge-limit command. The value is now checked at startup and
+  batcontrol does not start with a value outside 0..28800 or that is no whole number. The add-on
+  schema now accepts 0 to 28800. **Saved options are kept on update:** a stored value above 28800
+  is rejected by the Supervisor - set it to 28800 or less. The DOCS explain the timer: the
+  inverter restarts it with every Modbus message, so it only takes effect when batcontrol stops or
+  loses the connection; use `0` (off) or `900` and more.
+
+- **Fronius Modbus: register addresses from the SunSpec model chain** (#539, #538): the addresses
+  of the battery-control model 124 were fixed for the SunSpec model type "int + SF". With "float"
+  every address moved by 10 registers: batcontrol read a nonsense SoC, and its writes could have
+  changed other inverter settings. batcontrol now reads the list of SunSpec models at startup, so
+  both model types work without a setting. If the inverter does not offer model 124 with the
+  expected length, batcontrol **stops at startup** and lists the models it found; there is no
+  fallback address. If the model type is switched while batcontrol runs, nothing is written and the
+  log asks for a restart.
+
+- **Fronius Modbus: refused requests no longer end batcontrol** (#558, #542): a Modbus exception of
+  the inverter (e.g. "Allow Control" switched off) was handled like a lost connection and
+  terminated batcontrol after `outage_tolerance_minutes`, with only `Modbus exception: N` in the
+  log. Exception codes 1-4 now skip the cycle without counting as an outage, and the log names the
+  code, the register and the likely cause ("Allow Control", or a value the inverter does not
+  accept). Busy and gateway codes still count as an outage.
+
+- **Fronius Modbus: grid charging setting is restored** (#562, #543, #547): force charge sets
+  `ChaGriSet` to 1, but allow-discharge and shutdown never set it back, so the inverter kept grid
+  charging enabled. batcontrol now remembers the value it reads at startup and writes it back with
+  the next allow-discharge and at shutdown. If it could not be read before the first force charge,
+  it is left alone and a warning is logged once. New: after every mode command batcontrol reads the
+  registers back and logs a warning if the inverter did not apply them, e.g. because another tool
+  writes the same registers. Log only, control is unchanged.
+
 ### New Features
 
 - **Schedule preview for the next 24 hours** (#528): the dashboard in the sidebar has a new tile
@@ -193,6 +227,19 @@
   bodies. The sidebar dashboard now tells a proxy/ingress error apart from "no data yet", where
   it used to show an empty page.
 
+- **Fronius Modbus: "not available" values and scale factors** (#559, #544, #545, #546): registers
+  the inverter marks as "not available" were used as numbers, e.g. a SoC of 655.35 %. A missing SoC
+  now skips the cycle (no outage), other values are reported as unknown. A model 124 whose
+  `WChaMax` is "not supported" (e.g. inverters without battery) is rejected at startup with a
+  clear message. `MinRsvPct` is scaled with its own scale factor, and charge rates are written with
+  the scale factor the inverter reports instead of a fixed -2 (a warning is logged if it differs).
+
+- **Fronius Modbus: grid status in 60 Hz grids and after a layout change** (#560, #549, #551):
+  `backup_mode_safety_enabled` only knew 50 Hz grids. It now detects 50 Hz and 60 Hz without a
+  setting; the first on-grid reading of the meter fixes the nominal frequency. After a switch of
+  the SunSpec model type the grid status is read from the new register layout before batcontrol
+  decides between the restrictive mode and allow-discharge.
+
 ### Documentation
 
 - **Own `batcontrol_config.yaml`** (add-on docs): the add-on can run with a complete
@@ -200,6 +247,11 @@
   file exists, **all settings in the add-on UI are ignored**. This behaviour existed before, but
   was undocumented. The DOCS now describe it, including what to keep for the sidebar panel and
   how to return to the UI options.
+
+- **Fronius Modbus setup** (#561): the advice to disable Modbus before starting batcontrol only
+  applies to `fronius_gen24`. With `fronius-modbus`, keep Modbus TCP ("TCP Server" and "Allow
+  Control") enabled and stop other tools that write the battery-control registers. The add-on DOCS
+  describe this and the revert timer.
 
 ### Technical Updates
 
@@ -212,6 +264,11 @@
 - Dashboard dependencies updated (vue, build tooling, security fixes for cross-spawn, glob and
   minimatch) (#517, #518, #524, #525, #526).
 - Dashboard dependencies updated (vue, vite, @vitejs/plugin-vue, eslint-plugin-vue) (#536, #537).
+- Dashboard build tooling: security fix for minimatch (development only) (#553).
+- The control loop parses `battery_control`, `battery_control_expert` and `peak_shaving` with the
+  same code as the new evcc optimizer; no change in behaviour (#557).
+- Upstream ships an experimental evcc optimizer API as a separate program and container image
+  (#540). It is **not** part of this add-on and is not started by it.
 
 # Release 0.11.0 - Released on 17.11.2026
 

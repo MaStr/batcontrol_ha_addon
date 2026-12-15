@@ -182,7 +182,20 @@ https://mastr.github.io/batcontrol-dev/features/peak-shaving/
 
 Fronius Gen24 only (optional): `fronius_inverter_id` (default `"1"`), `fronius_controller_id` (default `"0"`).
 
-`fronius-modbus` only: `port` (default 502), `unit_id` (default 1), `revert_seconds` (default 0, seconds before reverting to the default mode).
+`fronius-modbus` only: `port` (default 502), `unit_id` (default 1), `revert_seconds` (default 0).
+
+`revert_seconds` (`fronius-modbus`): revert timer of the inverter, `0` to `28800` seconds (8 hours),
+`0` = off. If the inverter receives no Modbus message for this long, it drops batcontrol's
+charge/discharge limits and returns to its normal behaviour. The inverter restarts the timer with
+every Modbus message, so it only takes effect when batcontrol stops, crashes or loses the
+connection - a safety net, not a way to time a mode. A value below the evaluation interval
+(3 minutes) lets the limits drop between two cycles; use `900` or more. batcontrol does not start
+with a value outside 0..28800.
+
+`fronius-modbus` setup: keep Modbus TCP ("TCP Server" and "Allow Control") enabled in the inverter
+and stop other tools that write the battery-control registers. Both SunSpec model types
+("float" and "int + SF") work without a setting; after switching the model type, restart
+batcontrol. See https://mastr.github.io/batcontrol-dev/configuration/inverter-configuration/#fronius-modbus
 
 `fronius-modbus` and `max_grid_charge_rate`: the inverter's charge rate registers are percentages
 of its own maximum (`WChaMax`). batcontrol converts against that register and uses
