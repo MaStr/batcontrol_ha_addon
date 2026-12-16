@@ -1,6 +1,6 @@
 name: "Batcontrol-development"
 description: "(development) Controls the charging of the battery."
-version: "0.11.1dev7"
+version: "0.11.1dev8"
 slug: "batcontrol-development"
 init: false
 
@@ -35,8 +35,10 @@ options:
   max_logfile_size: 100 #kB
   battery_control:
     type: default # Logic type: 'default' is the recommended standard logic.
+                  # 'default_max_charge' fills the battery to max_charging_from_grid_limit
+                  # on every grid charge event, ignoring the consumption forecast.
                   # 'next' is a historical alias kept for existing configurations
-                  # and behaves identically.
+                  # and behaves identically to 'default'.
     min_price_difference: 0.05 # minimum price difference in currency/kWh to justify charging your battery
     min_price_difference_rel:
       0.10 # Percentage (in decimal) of the current price to justify charging your battery
@@ -189,8 +191,9 @@ schema:
   log_everything: bool
   max_logfile_size: int
   battery_control:
-    type: list(default|next)? # Logic type: 'default' is the recommended standard logic;
-                              # 'next' is a historical alias and behaves identically.
+    type: list(default|default_max_charge|next)? # Logic type: 'default' is the recommended standard logic;
+                              # 'default_max_charge' fills the battery on every grid charge event;
+                              # 'next' is a historical alias and behaves identically to 'default'.
     min_price_difference: float(0,) # minimum price difference in currency/kWh to justify charging your battery
     min_price_difference_rel: float(0,)?
     always_allow_discharge_limit: float(0.01,1) # 0.01 to 1.00, 0 disables the control logic and stops startup. above this SOC limit using energy from the battery is always allowed

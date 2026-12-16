@@ -80,7 +80,7 @@ https://mastr.github.io/batcontrol-dev/
 
 ### `battery_control:`
 
-`type`: default # logic type. `default` is the recommended standard logic, `next` is a historical alias kept for existing configurations and behaves identically.
+`type`: default # logic type. `default` is the recommended standard logic, `next` is a historical alias kept for existing configurations and behaves identically. `default_max_charge` behaves like `default`, but on every grid charge event fills the battery up to `max_charging_from_grid_limit`, spread over the cheapest slots before the expensive hour; the consumption and solar forecast are not used for that. See https://mastr.github.io/batcontrol-dev/features/max-charge/
 
 `min_price_difference:` 0.05 in currency/kWh (see `utility.currency`) # minimum price difference to justify charging your battery. This reflects the wear and tear of your battery as well as the electrical losses in the charging/ discharging cycle. 0.05 to 0.10 is a good range.
 `min_price_difference_rel:` 0.10 # (optional) minimum price difference as a fraction of the current price. Helps to avoid charging at high prices with less efficiency.
