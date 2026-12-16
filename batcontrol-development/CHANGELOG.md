@@ -129,7 +129,8 @@
   forecast are not used, so a cheap night before a sunny day also fills the battery from the grid.
   The energy is spread over the cheapest slots before the expensive hour, each at most at
   `max_grid_charge_rate`. If less than `min_recharge_amount` is missing, the battery is held
-  instead of being discharged and recharged. The Decision sensor shows the new reasons
+  instead of being discharged and recharged; above `always_allow_discharge_limit` discharging
+  stays allowed. The Decision sensor shows the new reasons
   `GRID_RECHARGE_FILL_UP` and `FILL_UP_LIMIT_HOLD`. `default` stays unchanged and is still the
   recommended type.
 
