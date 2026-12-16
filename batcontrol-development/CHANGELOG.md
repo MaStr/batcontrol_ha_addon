@@ -121,6 +121,18 @@
 
 ### New Features
 
+- **New logic type `default_max_charge`: fill the battery on cheap prices** (#566, closes #112):
+  select it with `battery_control.type: default_max_charge`. It works like `default`, except for
+  grid charging: as soon as a later hour (sliding window of four 15-minute slots) is on average
+  more expensive than the current price by at least the minimum price difference, the battery is
+  filled up to `max_charging_from_grid_limit`. Only the prices decide - the consumption and solar
+  forecast are not used, so a cheap night before a sunny day also fills the battery from the grid.
+  The energy is spread over the cheapest slots before the expensive hour, each at most at
+  `max_grid_charge_rate`. If less than `min_recharge_amount` is missing, the battery is held
+  instead of being discharged and recharged. The Decision sensor shows the new reasons
+  `GRID_RECHARGE_FILL_UP` and `FILL_UP_LIMIT_HOLD`. `default` stays unchanged and is still the
+  recommended type.
+
 - **Schedule preview for the next 24 hours** (#528): the dashboard in the sidebar has a new tile
   **SCHEDULE 24H** - one box per hour (current hour plus 24) with the mode batcontrol is
   expected to choose and the simulated state of charge as a line above. Colours: amber = grid
