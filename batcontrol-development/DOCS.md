@@ -328,6 +328,10 @@ to it, so no port has to be published and no token is needed for normal use.
 Everything here is read-only. Nothing in the dashboard or the API can change the battery's
 behaviour - overrides stay on MQTT.
 
+The price panel shows two **experimental** values: `BATTERY PRICE` (mean price of the stored
+energy) and `EST. SAVINGS 24h` (estimated savings of the current schedule compared with a battery
+without batcontrol). Hover or tap them to see what they leave out.
+
 `enabled`: true / false # serve the API, dashboard and MCP server (default: true - the sidebar panel needs it)
 `host`: 0.0.0.0 # bind address. **Leave this at 0.0.0.0**: ingress connects from the Home Assistant supervisor, so 127.0.0.1 makes the panel unreachable
 `port`: 8080 # must match the add-on's ingress port - change only if you know why
@@ -379,6 +383,9 @@ ends. Keep evcc's `interval` x number of active loadpoints well below 10 minutes
 https://mastr.github.io/batcontrol/integrations/evcc-connection/#when-evcc-stops-sending-updates
 
 ## Persistent data and caches
+
+For the dashboard's estimated savings and battery price, batcontrol records where the energy in the
+battery came from in `/data/data/accounting/battery.json`. Deleting this file resets both values.
 
 Batcontrol saves the latest raw responses of the solar forecast and API tariff providers in
 `/data/data/cache` (Home Assistant's persistent add-on volume). After a restart or an add-on update
