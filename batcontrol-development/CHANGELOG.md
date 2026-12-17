@@ -121,6 +121,18 @@
 
 ### New Features
 
+- **Estimated savings and battery price in the dashboard** (#568, #569): two new **experimental**
+  lines in the price panel. `EST. SAVINGS 24h` estimates what batcontrol saves over the schedule
+  compared with a battery without batcontrol, both by charging from the grid in cheap hours and by
+  holding the battery for expensive ones; energy charged or held earlier counts when the plan uses
+  it. `BATTERY PRICE` is the mean price per kWh of the energy stored above MIN_SOC, split into
+  grid and PV (PV counts as free). Both are rough estimates without conversion losses, feed-in
+  tariff or peak shaving benefit, and can be negative. Hover or tap the lines for the notes; an
+  amber `*` means that more than 3 % of the last 24 hours are missing, which is normal for the
+  first day. Also available as `estimated_savings` in `GET /api/v1/schedule`, `content` in
+  `GET /api/v1/battery` and in the matching MCP tools; not published on MQTT. Reporting only, the
+  control decisions never use these values. The data is kept in `/data/data/accounting/`.
+
 - **New logic type `default_max_charge`: fill the battery on cheap prices** (#566, closes #112):
   select it with `battery_control.type: default_max_charge`. It works like `default`, except for
   grid charging: as soon as a later hour (sliding window of four 15-minute slots) is on average
@@ -162,6 +174,10 @@
   otherwise the bridge stays in the previous mode and peak shaving has no effect.
 
 ### Bug Fixes
+
+- **Fronius Gen24: no more assumed 99 % SoC** (#570): if the inverter kept refusing the SoC
+  request, batcontrol carried on with a made-up value of 99 % and made its decisions on it. The
+  cycle is now skipped, like with a lost connection.
 
 - **MQTT inverter: SoC updates resume after a broker reconnect** (#503): after a broker restart
   or network drop the status topics were not subscribed again, so the inverter never received
@@ -268,6 +284,8 @@
 
 ### Technical Updates
 
+- Dashboard footer has a link to voluntarily support the project (#572).
+- Dashboard dependencies and build tooling updated (fonts, vite, eslint, jsdom) (#563, #564).
 - Dashboard build tooling updated (vite, eslint, swagger-ui and others) (#502).
 - Add-on: removed the unused copy of `default_load_profile.csv` from the Dockerfile.
 - MQTT: paho-mqtt callback API v2, dependency `paho-mqtt>=2.2,<3` (#511). If the broker refuses
