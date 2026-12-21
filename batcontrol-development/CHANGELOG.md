@@ -1,305 +1,109 @@
-# Release 0.11.1 - in Development
+# Release 1.0.1 - in Development
 
 ## What's Changed
 
-### Breaking Changes
+# Release 1.0.0 - Released on 21.12.2026
 
-- **Peak shaving: `price_limit: -1` no longer disables the price rule** (#522): `-1` was
-  documented as the off-value, but the logic treated it as a normal threshold that only happened
-  to never match in EUR. In SEK or NOK prices below -1 do occur. Every value is now a real
-  threshold. To switch the price rule off, set `price_active: false` or clear `price_limit`.
-  **Saved options are kept on update:** if you stored `-1` to disable the price rule, change it
-  now. New MQTT switch `peak_shaving/price_active` (HA `switch` entity) to turn the price rule on
-  and off at runtime. An unset limit is published as `None` (HA shows *unknown*) instead of
-  `-1`, and the HA number for `price_limit` is a text box with limits of +-1000 instead of -1..1.
+## What's Changed
 
-### Behaviour Changes
+### ⚠️ Action may be needed after updating
 
-- **`max_forecast_hours` defaults to 24 hours** (#527): before, the whole price and solar
-  forecast was used (`0` = no limit). A long horizon holds the battery for expensive slots one
-  or two days ahead, mostly in winter, and costs standby power the logic does not account for;
-  a year simulation upstream finds 16-24 h close to the best value. The add-on now pre-fills
-  `24`. **Existing installations keep their stored value** (the old add-on default was `0`):
-  set `max_forecast_hours` to `24` to follow the new default, or keep `0` for the unlimited
-  horizon.
+Home Assistant keeps your saved options on update. Please check these points:
 
-- **Unreachable MQTT broker: retry, then stop with an error** (#505): if the broker could not be
-  reached at startup (e.g. the add-on starts before Mosquitto), batcontrol crashed with a
-  traceback on the first attempt - `retry_attempts` and `retry_delay` were never applied. Now the
-  connection is retried `retry_attempts` times (at least once) with `retry_delay` seconds in
-  between. If the broker stays unreachable or refuses the connection (wrong credentials, TLS),
-  batcontrol restores the inverter settings and exits with a clear error message, so Home
-  Assistant can restart the add-on. The evcc connection behaves the same with a fixed 5 attempts
-  10 s apart. `port`, `retry_attempts` and `retry_delay` must be whole numbers; invalid values
-  are rejected with an error naming the key.
+- **Turning off the peak shaving price rule:** a `price_limit` of `-1` no longer turns the rule
+  off. A saved `-1` stays and now counts as a real price threshold. To turn the rule off, set
+  `price_active: false` or leave `price_limit` empty. New: `price_active` is also a switch in
+  Home Assistant (MQTT). (#522)
+- **Forecast horizon:** new installs plan only 24 hours ahead, which came out close to the best
+  value in a year simulation. Existing installs keep their saved value. Set `max_forecast_hours`
+  to `24` yourself if you want the new behaviour. (#527)
+- **TLS for MQTT/evcc:** the add-on no longer fills in client certificate files by default. If you
+  use TLS without a client certificate, clear the `certfile` and `keyfile` fields, otherwise
+  batcontrol stops at startup. (#512)
+- **Stricter limits for some settings:** Home Assistant may refuse to start the add-on with old
+  values that never worked properly:
+  - `always_allow_discharge_limit` can no longer be `0`. Use a real value such as `0.9`. (#515)
+  - `revert_seconds` (Fronius Modbus) is limited to 8 hours (`28800`). (#556)
+  - `round_price_digits` must be 0 or more, `soften_price_difference_on_charging_factor` 1 or
+    more. (#515)
+- **evcc with "don't discharge while charging":** the block now ends if evcc does not confirm it
+  for 10 minutes. Keep evcc's `interval` x number of active loadpoints (heat pumps included) well
+  below 10 minutes. The evcc default of 30 s is fine. (#535)
+- **Fronius Modbus:** if the inverter does not offer the expected battery registers (SunSpec model
+  124), batcontrol now stops at startup and lists what it found. (#539)
+- **Your own MQTT inverter bridge:** it must support the mode `limit_battery_charge`. Otherwise
+  peak shaving does nothing. (#507)
+- **Price entities in Home Assistant:** `Peak Shaving Price Limit`, `Min Price Difference` and
+  `Min Dynamic Price Difference` no longer have the device class `monetary`, because Home
+  Assistant does not accept it with a unit like `EUR/kWh`. (#523)
+- **Scripts that read API errors:** errors now always come back in one standard format. (#521)
 
-- **TLS: no client certificate by default, missing files are named** (#512): the add-on used to
-  pre-fill `certfile: /ssl/certs/client.crt` and `keyfile: /ssl/certs/client.key` for `mqtt` and
-  `evcc`. Whoever only switched on `tls: true` got mutual TLS with files that do not exist. These
-  defaults are gone; `cafile` stays. With `tls: true` batcontrol now checks the configured files
-  at startup and stops with an error naming key and path, e.g.
-  `mqtt: certfile not found or not a file: /ssl/certs/client.crt` (before: a bare
-  `FileNotFoundError`). **Existing installations keep the old values:** if you use `tls: true`
-  without a client certificate, clear `certfile` and `keyfile` in the add-on configuration
-  (`mqtt` and `evcc`). New optional `ciphers` (OpenSSL cipher string, e.g. `ECDHE+AESGCM`) for
-  both sections; the default stays the ssl defaults of Python. The DOCS no longer list
-  `tls_version`, which batcontrol never supported.
+### Safer startup and error handling
 
-- **Configuration check for `battery_control` and `battery_control_expert`** (#515): values are
-  checked at startup, before anything is written to the inverter. Values outside the expected
-  limits are logged as `[Config]` warnings and batcontrol keeps running - e.g. a SoC limit of
-  `90` instead of `0.9`, a negative price difference, `round_price_digits` below 0 or
-  `production_offset_percent` above 2. Numbers stored as text (`"0.05"`) are accepted and
-  converted. `always_allow_discharge_limit` of `0` or below stops the startup, because it
-  disables the control logic; the MQTT/HA setter rejects `0` as well. The mode is set by the
-  environment variable `BATCONTROL_CONFIG_VALIDATION` (`warn` by default, `strict`); the add-on
-  does not offer it as an option and runs in `warn` mode.
-  **Add-on schema:** `always_allow_discharge_limit` now accepts 0.01 to 1.00 (was 0 to 1),
-  `round_price_digits` 0 or more, `soften_price_difference_on_charging_factor` 1 or more. A
-  stored `always_allow_discharge_limit` of `0` is rejected by the Supervisor after the update -
-  set it to a real limit, e.g. `0.9`. The other two only exclude values that never worked.
+- The most important settings are checked at startup, **before** batcontrol touches the inverter.
+  Problems are listed together in the log with the prefix `[Config]`. Unusual values only cause a
+  warning, values batcontrol cannot work with stop the startup. (#515, #530, #531)
+- If the MQTT or evcc broker can't be reached at startup, batcontrol tries again a few times. If it
+  still fails, it stops cleanly so Home Assistant can restart it. (#505)
+- If startup fails for any reason, the inverter goes back to its original settings. If that reset
+  fails, it is now logged as an error. (#513, #532, #533)
 
-- **Unusable configuration stops before the inverter is touched** (#530, #531): some settings were
-  only checked after batcontrol had connected to the inverter. With Fronius Gen24, a typo such as
-  `min_grid_charge_soc: 55` instead of `0.55` stopped batcontrol with a traceback and left the
-  inverter settings changed. The configuration check is now the first step at startup and also
-  covers `time_resolution_minutes`, `timezone`, `peak_shaving`, `inverter` and, if enabled, `mqtt`
-  and `evcc` (including the TLS files). All findings are reported at once with the prefix
-  `[Config]`; values batcontrol cannot start with are logged as `CRITICAL` with the key name. The
-  solar and consumption forecast providers are also set up before the inverter, so a wrong
-  provider name or an unreachable Home Assistant no longer leaves the inverter changed.
-  Configurations that worked before keep working. Numbers stored as text are now also accepted in
-  `peak_shaving` and for the numeric inverter settings (e.g. charge rates, `capacity`, SoC
-  limits), and `market_price_refresh_time: "7:05"` is used as `07:05`.
+### Fronius improvements
 
-- **Fronius Modbus: charge rates are converted against `WChaMax`** (#519, #496): the inverter's
-  charge rate registers are percentages of its own maximum (`WChaMax`), but batcontrol converted
-  against `max_grid_charge_rate`. With `max_grid_charge_rate: 5000` and a `WChaMax` of 17920 W, a
-  3000 W request became about 10.7 kW. `max_grid_charge_rate` is now only the upper limit of the
-  requested rate. **Who is affected:** `fronius-modbus` users whose `max_grid_charge_rate` is
-  below the hardware limit - grid charging now uses the intended rate, which is lower than
-  before. A warning is logged when `max_grid_charge_rate` is higher than `WChaMax`.
+- **Modbus:**
+  - Charging speed is now calculated correctly. If `max_grid_charge_rate` was below the maximum of
+    the inverter, the battery used to charge much too fast. (#519)
+  - Both register layouts ("float" and "int + SF") are detected automatically. (#539)
+  - When the inverter refuses a command, batcontrol no longer shuts down, and the log names the
+    likely cause. (#558)
+  - The grid charging setting is now reset properly, and batcontrol warns if the inverter did not
+    apply a command. (#562)
+  - Values the inverter marks as "not available" are no longer used as numbers. (#559)
+  - 60 Hz grids are supported. (#560)
+- **Gen24:** batcontrol no longer guesses a 99 % battery level when the real value isn't available.
+  It skips the cycle instead. (#570)
+- **Multiple inverters:** settings backups now work when you have more than one Fronius inverter.
+  The old files `config/timeofuse_config.json` and `config/battery_config.json` can be deleted.
+  (#504)
 
-- **Failed inverter restore is logged as error** (#513): if restoring the inverter settings at
-  shutdown failed, this was only logged at debug level, and the inverter stayed on batcontrol's
-  settings without a hint. It is now an ERROR naming the inverter. Fronius Gen24 attempts every
-  restore step (battery config, time-of-use, logout) even if one fails.
+### New features
 
-- **Fronius Modbus: `revert_seconds` limited to 0..28800** (#556, #541): the inverter accepts its
-  revert timer (`InOutWRte_RvrtTms`) only from 0 to 28800 seconds (8 hours) and refused larger
-  values with Modbus exception 3. batcontrol accepted them, started fine and then failed every
-  force-charge, avoid-discharge and charge-limit command. The value is now checked at startup and
-  batcontrol does not start with a value outside 0..28800 or that is no whole number. The add-on
-  schema now accepts 0 to 28800. **Saved options are kept on update:** a stored value above 28800
-  is rejected by the Supervisor - set it to 28800 or less. The DOCS explain the timer: the
-  inverter restarts it with every Modbus message, so it only takes effect when batcontrol stops or
-  loses the connection; use `0` (off) or `900` and more.
+- **24-hour schedule preview** in the dashboard. It shows what batcontrol plans to do each hour and
+  the expected battery level. (#528)
+- **Estimated savings and battery price** in the dashboard. These are experimental and give rough
+  numbers only. (#568, #569)
+- **New logic type `default_max_charge`:** it fills the battery from the grid as soon as a later
+  hour is more expensive by at least the minimum price difference. Only prices count, so it also
+  fills the battery on a cheap night before a sunny day. `default` is still the recommended type.
+  (#566)
+- **Currency setting** `utility.currency` (for example `SEK` or `NOK`). It is only a label; prices
+  are not converted. (#523)
+- **New Home Assistant sensor** for the MQTT inverter's charge limit. (#507)
+- **New option `ciphers`** for TLS connections to MQTT and evcc. (#512)
 
-- **Fronius Modbus: register addresses from the SunSpec model chain** (#539, #538): the addresses
-  of the battery-control model 124 were fixed for the SunSpec model type "int + SF". With "float"
-  every address moved by 10 registers: batcontrol read a nonsense SoC, and its writes could have
-  changed other inverter settings. batcontrol now reads the list of SunSpec models at startup, so
-  both model types work without a setting. If the inverter does not offer model 124 with the
-  expected length, batcontrol **stops at startup** and lists the models it found; there is no
-  fallback address. If the model type is switched while batcontrol runs, nothing is written and the
-  log asks for a restart.
+### Bug fixes
 
-- **Fronius Modbus: refused requests no longer end batcontrol** (#558, #542): a Modbus exception of
-  the inverter (e.g. "Allow Control" switched off) was handled like a lost connection and
-  terminated batcontrol after `outage_tolerance_minutes`, with only `Modbus exception: N` in the
-  log. Exception codes 1-4 now skip the cycle without counting as an outage, and the log names the
-  code, the register and the likely cause ("Allow Control", or a value the inverter does not
-  accept). Busy and gateway codes still count as an outage.
+- The evcc "don't discharge" block no longer gets stuck when evcc disappears. (#535)
+- Commands from MQTT or evcc no longer clash with the normal control cycle. (#514)
+- The MQTT inverter recovers properly after the broker reconnects, and a missing battery level no
+  longer holds up every cycle for 3 minutes. (#503, #506)
+- The solar forecast is more accurate at 15-minute resolution. (#520)
+- Broken forecast values are treated like a missing forecast: batcontrol first keeps the current
+  mode, then allows discharging. (#529)
+- The peak shaving charge limit before a cheap window is no longer too low. It is also published
+  via MQTT when peak shaving is off. (#508, #529)
+- The built-in fallback load profile works again. (#509)
 
-- **Fronius Modbus: grid charging setting is restored** (#562, #543, #547): force charge sets
-  `ChaGriSet` to 1, but allow-discharge and shutdown never set it back, so the inverter kept grid
-  charging enabled. batcontrol now remembers the value it reads at startup and writes it back with
-  the next allow-discharge and at shutdown. If it could not be read before the first force charge,
-  it is left alone and a warning is logged once. New: after every mode command batcontrol reads the
-  registers back and logs a warning if the inverter did not apply them, e.g. because another tool
-  writes the same registers. Log only, control is unchanged.
+### Documentation and other changes
 
-### New Features
+- The docs now explain that your own `batcontrol_config.yaml` replaces **all** settings made in the
+  add-on UI. (#516)
+- The docs explain how to set up Fronius Modbus, including keeping "Allow Control" switched on.
+  (#561)
+- Dependencies were updated (including paho-mqtt 2.2), and the dashboard has a new link for
+  voluntarily supporting the project. (#511, #572, #573)
 
-- **Estimated savings and battery price in the dashboard** (#568, #569): two new **experimental**
-  lines in the price panel. `EST. SAVINGS 24h` estimates what batcontrol saves over the schedule
-  compared with a battery without batcontrol, both by charging from the grid in cheap hours and by
-  holding the battery for expensive ones; energy charged or held earlier counts when the plan uses
-  it. `BATTERY PRICE` is the mean price per kWh of the energy stored above MIN_SOC, split into
-  grid and PV (PV counts as free). Both are rough estimates without conversion losses, feed-in
-  tariff or peak shaving benefit, and can be negative. Hover or tap the lines for the notes; an
-  amber `*` means that more than 3 % of the last 24 hours are missing, which is normal for the
-  first day. Also available as `estimated_savings` in `GET /api/v1/schedule`, `content` in
-  `GET /api/v1/battery` and in the matching MCP tools; not published on MQTT. Reporting only, the
-  control decisions never use these values. The data is kept in `/data/data/accounting/`.
-
-- **New logic type `default_max_charge`: fill the battery on cheap prices** (#566, closes #112):
-  select it with `battery_control.type: default_max_charge`. It works like `default`, except for
-  grid charging: as soon as a later hour (sliding window of four 15-minute slots) is on average
-  more expensive than the current price by at least the minimum price difference, the battery is
-  filled up to `max_charging_from_grid_limit`. Only the prices decide - the consumption and solar
-  forecast are not used, so a cheap night before a sunny day also fills the battery from the grid.
-  The energy is spread over the cheapest slots before the expensive hour, each at most at
-  `max_grid_charge_rate`. If less than `min_recharge_amount` is missing, the battery is held
-  instead of being discharged and recharged; above `always_allow_discharge_limit` discharging
-  stays allowed. The Decision sensor shows the new reasons
-  `GRID_RECHARGE_FILL_UP` and `FILL_UP_LIMIT_HOLD`. `default` stays unchanged and is still the
-  recommended type.
-
-- **Schedule preview for the next 24 hours** (#528): the dashboard in the sidebar has a new tile
-  **SCHEDULE 24H** - one box per hour (current hour plus 24) with the mode batcontrol is
-  expected to choose and the simulated state of charge as a line above. Colours: amber = grid
-  charge, red = discharge blocked, turquoise = PV charge limited (e.g. peak shaving), green =
-  discharge allowed. Tap or hover an hour for its four quarters. Every 15 minutes batcontrol runs
-  its real logic once per upcoming slot, starting from the current SoC, with an ideal battery
-  (no losses, within MIN/MAX SoC). The plan ends with the forecast - before the day-ahead prices
-  are out usually at midnight; hours with less than 4 h of forecast left are dimmed. Active
-  interventions (mode set via API, evcc discharge block, grid charge lock) are ignored and named
-  in a note. The preview never changes what batcontrol does and does not talk to the inverter.
-  Also available as REST `GET /api/v1/schedule` and MCP tool `batcontrol_get_schedule`; not
-  published on MQTT.
-
-- **Currency for all prices** (#523): new option `utility.currency` (ISO 4217, default `EUR`),
-  e.g. `SEK` or `NOK` for Tibber users. It is a label only, prices are never converted. The
-  dashboard, the API (`unit` = `<currency>/kWh`, `currency` in `/config` and `/current`) and the
-  HA entities `Peak Shaving Price Limit`, `Min Price Difference` and `Min Dynamic Price
-  Difference` use it. These three HA entities no longer have `device_class: monetary`, because
-  Home Assistant does not accept a unit like `EUR/kWh` for it. The add-on schema accepts three
-  letters; batcontrol upper-cases the value.
-
-- **MQTT inverter: HA sensor for the charge limit** (#507): new diagnostic sensor "MQTT Inverter
-  N Command Limit Battery Charge Rate" for `command/limit_battery_charge_rate`. The MQTT
-  inverter docs now describe the `limit_battery_charge` mode (mode 8, used by peak shaving) and
-  its rate topic. **If you run your own MQTT inverter bridge:** handle `limit_battery_charge`,
-  otherwise the bridge stays in the previous mode and peak shaving has no effect.
-
-### Bug Fixes
-
-- **Fronius Gen24: no more assumed 99 % SoC** (#570): if the inverter kept refusing the SoC
-  request, batcontrol carried on with a made-up value of 99 % and made its decisions on it. The
-  cycle is now skipped, like with a lost connection.
-
-- **MQTT inverter: SoC updates resume after a broker reconnect** (#503): after a broker restart
-  or network drop the status topics were not subscribed again, so the inverter never received
-  SoC or capacity updates until batcontrol was restarted.
-
-- **MQTT inverter: a missing SoC no longer blocks every cycle for 3 minutes** (#506): batcontrol
-  now waits for the first SoC only during the first 180 s after start. Later a missing or stale
-  SoC skips the cycle at once; after `outage_tolerance_minutes` the outage handling applies. Set
-  `cache_ttl` above the publish interval of your bridge.
-
-- **Fronius: settings backups per inverter in the data directory** (#504): the original
-  time-of-use schedule and battery settings were backed up to shared files in `config/`. With
-  two Fronius inverters only the first one was backed up, and the second one kept batcontrol's
-  rules after shutdown. The backups are now stored per inverter in `/data/data/fronius/`. The old
-  `config/timeofuse_config.json` and `config/battery_config.json` are no longer read and can be
-  deleted. Two Fronius entries with the same address and an entry without address are rejected
-  at startup.
-
-- **MQTT: `peak_shaving/charge_limit` is published when peak shaving is off** (#508): the topic
-  was only updated while peak shaving was enabled, so after switching it off the HA entity kept
-  the last limit. It now sends `-1`, like the REST API.
-
-- **Fallback load profile works again** (#509): without a `load_profile` (or with an empty one)
-  the consumption forecast looked for a file that did not exist and batcontrol stopped with an
-  error. The fallback profile now ships inside the package. An empty `load_profile` is treated
-  like a missing one.
-
-- **External commands no longer race the control cycle** (#514): MQTT `/set` commands, evcc
-  callbacks and the control cycle now run one after another under a lock. Before, an evcc
-  discharge block arriving during a cycle could be overwritten, and the battery discharged
-  despite the block for up to 3 minutes. MQTT `/set` commands are now applied a moment after
-  they arrive.
-
-- **15-minute resolution: PV forecast keeps its energy** (#520): with
-  `time_resolution_minutes: 15` and an hourly (or 30-minute) solar provider, the hourly values
-  were split into quarters that summed up too high and shifted the PV curve by about half an
-  hour. Each hour is now split so its energy stays exactly the same.
-
-- **Invalid forecast values are no longer used** (#529): a NaN or infinite value in the price, solar
-  or consumption forecast went into the logic unnoticed, and expensive hours could be missed. It
-  is now handled like a missing forecast: batcontrol keeps the current mode at first and then
-  falls back to allowing discharge. The log names the forecast and the affected slots.
-
-- **Peak shaving: PV charge limit before the cheap window was too low** (#529): the price rule
-  counted the current slot in full, even if only a few minutes of it were left, so the allowed
-  energy was not used up. The current slot now counts with its remaining time. Example with
-  60-minute slots, 2000 Wh allowed and the cheap window starting after the next slot: at 12:45
-  the limit is 1600 W instead of 1000 W.
-
-- **evcc: discharge block ends when evcc stops confirming it** (#535, #534): a block set by
-  `charging: true` was only lifted by `charging: false` or by evcc going `offline`. If evcc
-  disappeared without an `offline` (e.g. the broker went down at the same time) or batcontrol
-  had missed the `online`, the battery stayed blocked until a restart. evcc repeats `charging`
-  and `connected` on every loadpoint update (every 30 s per loadpoint with the default evcc
-  `interval`); a `true` that is not repeated for **10 minutes** is now ignored, so the block ends
-  10 to 13 minutes after the last update and the original limits are restored. An outdated
-  `connected` no longer suspends peak shaving forever, and `offline` lifts the block even without
-  a previous `online`. The next `true` sets the block again. **Note:** evcc `interval` x number of
-  active loadpoints (heat pumps included) has to stay well below 10 minutes. An error while
-  handling an evcc message no longer stops the evcc connection, and the `bufferSoc` limit is set
-  even if setting the block fails.
-
-- **Inverter settings are restored on any startup failure** (#532, #533): only a failed MQTT or
-  evcc broker connection restored the inverter. Any other error after the inverter was set up,
-  e.g. a connection lost while reading the capacity, left grid charging enabled. batcontrol now
-  restores the inverter settings whenever the startup fails, also when the add-on is stopped
-  while it waits for the broker. Fronius Gen24: if enabling grid charging was applied but the
-  reply was lost, the settings are restored as well, and the reason is logged. A stop during
-  startup is logged as info, not as an error.
-
-- **REST API and MCP: every error uses the documented envelope** (#521): errors under
-  `/api/v1/` and on `/mcp` now always answer as `{"ok": false, "timestamp", "error", "detail"}`,
-  with the codes `unauthorized` (401), `not_found` (404), `method_not_allowed` (405) and
-  `invalid_query` (422). Before, a wrong token, an unknown path or an invalid parameter returned
-  a bare `{"detail": ...}`. **Relevant if you query the API from a script** and parse error
-  bodies. The sidebar dashboard now tells a proxy/ingress error apart from "no data yet", where
-  it used to show an empty page.
-
-- **Fronius Modbus: "not available" values and scale factors** (#559, #544, #545, #546): registers
-  the inverter marks as "not available" were used as numbers, e.g. a SoC of 655.35 %. A missing SoC
-  now skips the cycle (no outage), other values are reported as unknown. A model 124 whose
-  `WChaMax` is "not supported" (e.g. inverters without battery) is rejected at startup with a
-  clear message. `MinRsvPct` is scaled with its own scale factor, and charge rates are written with
-  the scale factor the inverter reports instead of a fixed -2 (a warning is logged if it differs).
-
-- **Fronius Modbus: grid status in 60 Hz grids and after a layout change** (#560, #549, #551):
-  `backup_mode_safety_enabled` only knew 50 Hz grids. It now detects 50 Hz and 60 Hz without a
-  setting; the first on-grid reading of the meter fixes the nominal frequency. After a switch of
-  the SunSpec model type the grid status is read from the new register layout before batcontrol
-  decides between the restrictive mode and allow-discharge.
-
-### Documentation
-
-- **Own `batcontrol_config.yaml`** (add-on docs): the add-on can run with a complete
-  configuration file in `/addon_configs/HEXCODE_batcontrol/batcontrol_config.yaml`. If that
-  file exists, **all settings in the add-on UI are ignored**. This behaviour existed before, but
-  was undocumented. The DOCS now describe it, including what to keep for the sidebar panel and
-  how to return to the UI options.
-
-- **Fronius Modbus setup** (#561): the advice to disable Modbus before starting batcontrol only
-  applies to `fronius_gen24`. With `fronius-modbus`, keep Modbus TCP ("TCP Server" and "Allow
-  Control") enabled and stop other tools that write the battery-control registers. The add-on DOCS
-  describe this and the revert timer.
-
-### Technical Updates
-
-- Dashboard footer has a link to voluntarily support the project (#572).
-- Dashboard dependencies and build tooling updated (fonts, vite, eslint, jsdom) (#563, #564).
-- Dashboard build tooling updated (vite, eslint, swagger-ui and others) (#502).
-- Add-on: removed the unused copy of `default_load_profile.csv` from the Dockerfile.
-- MQTT: paho-mqtt callback API v2, dependency `paho-mqtt>=2.2,<3` (#511). If the broker refuses
-  the connection, the reason is now logged.
-- Logging: with `log_everything: false` the chatty loggers `mcp` (one line per MCP request) and
-  `sse_starlette.sse` are now also limited to warnings (#528).
-- Dashboard dependencies updated (vue, build tooling, security fixes for cross-spawn, glob and
-  minimatch) (#517, #518, #524, #525, #526).
-- Dashboard dependencies updated (vue, vite, @vitejs/plugin-vue, eslint-plugin-vue) (#536, #537).
-- Dashboard build tooling: security fix for minimatch (development only) (#553).
-- The control loop parses `battery_control`, `battery_control_expert` and `peak_shaving` with the
-  same code as the new evcc optimizer; no change in behaviour (#557).
-- Upstream ships an experimental evcc optimizer API as a separate program and container image
-  (#540). It is **not** part of this add-on and is not started by it.
+All changes in detail: https://github.com/MaStr/batcontrol/releases/tag/1.0.0
 
 # Release 0.11.0 - Released on 17.11.2026
 

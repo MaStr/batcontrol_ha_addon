@@ -1,3 +1,106 @@
+# Release 1.0.0 - Released on 21.12.2026
+
+## What's Changed
+
+### ⚠️ Action may be needed after updating
+
+Home Assistant keeps your saved options on update. Please check these points:
+
+- **Turning off the peak shaving price rule:** a `price_limit` of `-1` no longer turns the rule
+  off. A saved `-1` stays and now counts as a real price threshold. To turn the rule off, set
+  `price_active: false` or leave `price_limit` empty. New: `price_active` is also a switch in
+  Home Assistant (MQTT). (#522)
+- **Forecast horizon:** new installs plan only 24 hours ahead, which came out close to the best
+  value in a year simulation. Existing installs keep their saved value. Set `max_forecast_hours`
+  to `24` yourself if you want the new behaviour. (#527)
+- **TLS for MQTT/evcc:** the add-on no longer fills in client certificate files by default. If you
+  use TLS without a client certificate, clear the `certfile` and `keyfile` fields, otherwise
+  batcontrol stops at startup. (#512)
+- **Stricter limits for some settings:** Home Assistant may refuse to start the add-on with old
+  values that never worked properly:
+  - `always_allow_discharge_limit` can no longer be `0`. Use a real value such as `0.9`. (#515)
+  - `revert_seconds` (Fronius Modbus) is limited to 8 hours (`28800`). (#556)
+  - `round_price_digits` must be 0 or more, `soften_price_difference_on_charging_factor` 1 or
+    more. (#515)
+- **evcc with "don't discharge while charging":** the block now ends if evcc does not confirm it
+  for 10 minutes. Keep evcc's `interval` x number of active loadpoints (heat pumps included) well
+  below 10 minutes. The evcc default of 30 s is fine. (#535)
+- **Fronius Modbus:** if the inverter does not offer the expected battery registers (SunSpec model
+  124), batcontrol now stops at startup and lists what it found. (#539)
+- **Your own MQTT inverter bridge:** it must support the mode `limit_battery_charge`. Otherwise
+  peak shaving does nothing. (#507)
+- **Price entities in Home Assistant:** `Peak Shaving Price Limit`, `Min Price Difference` and
+  `Min Dynamic Price Difference` no longer have the device class `monetary`, because Home
+  Assistant does not accept it with a unit like `EUR/kWh`. (#523)
+- **Scripts that read API errors:** errors now always come back in one standard format. (#521)
+
+### Safer startup and error handling
+
+- The most important settings are checked at startup, **before** batcontrol touches the inverter.
+  Problems are listed together in the log with the prefix `[Config]`. Unusual values only cause a
+  warning, values batcontrol cannot work with stop the startup. (#515, #530, #531)
+- If the MQTT or evcc broker can't be reached at startup, batcontrol tries again a few times. If it
+  still fails, it stops cleanly so Home Assistant can restart it. (#505)
+- If startup fails for any reason, the inverter goes back to its original settings. If that reset
+  fails, it is now logged as an error. (#513, #532, #533)
+
+### Fronius improvements
+
+- **Modbus:**
+  - Charging speed is now calculated correctly. If `max_grid_charge_rate` was below the maximum of
+    the inverter, the battery used to charge much too fast. (#519)
+  - Both register layouts ("float" and "int + SF") are detected automatically. (#539)
+  - When the inverter refuses a command, batcontrol no longer shuts down, and the log names the
+    likely cause. (#558)
+  - The grid charging setting is now reset properly, and batcontrol warns if the inverter did not
+    apply a command. (#562)
+  - Values the inverter marks as "not available" are no longer used as numbers. (#559)
+  - 60 Hz grids are supported. (#560)
+- **Gen24:** batcontrol no longer guesses a 99 % battery level when the real value isn't available.
+  It skips the cycle instead. (#570)
+- **Multiple inverters:** settings backups now work when you have more than one Fronius inverter.
+  The old files `config/timeofuse_config.json` and `config/battery_config.json` can be deleted.
+  (#504)
+
+### New features
+
+- **24-hour schedule preview** in the dashboard. It shows what batcontrol plans to do each hour and
+  the expected battery level. (#528)
+- **Estimated savings and battery price** in the dashboard. These are experimental and give rough
+  numbers only. (#568, #569)
+- **New logic type `default_max_charge`:** it fills the battery from the grid as soon as a later
+  hour is more expensive by at least the minimum price difference. Only prices count, so it also
+  fills the battery on a cheap night before a sunny day. `default` is still the recommended type.
+  (#566)
+- **Currency setting** `utility.currency` (for example `SEK` or `NOK`). It is only a label; prices
+  are not converted. (#523)
+- **New Home Assistant sensor** for the MQTT inverter's charge limit. (#507)
+- **New option `ciphers`** for TLS connections to MQTT and evcc. (#512)
+
+### Bug fixes
+
+- The evcc "don't discharge" block no longer gets stuck when evcc disappears. (#535)
+- Commands from MQTT or evcc no longer clash with the normal control cycle. (#514)
+- The MQTT inverter recovers properly after the broker reconnects, and a missing battery level no
+  longer holds up every cycle for 3 minutes. (#503, #506)
+- The solar forecast is more accurate at 15-minute resolution. (#520)
+- Broken forecast values are treated like a missing forecast: batcontrol first keeps the current
+  mode, then allows discharging. (#529)
+- The peak shaving charge limit before a cheap window is no longer too low. It is also published
+  via MQTT when peak shaving is off. (#508, #529)
+- The built-in fallback load profile works again. (#509)
+
+### Documentation and other changes
+
+- The docs now explain that your own `batcontrol_config.yaml` replaces **all** settings made in the
+  add-on UI. (#516)
+- The docs explain how to set up Fronius Modbus, including keeping "Allow Control" switched on.
+  (#561)
+- Dependencies were updated (including paho-mqtt 2.2), and the dashboard has a new link for
+  voluntarily supporting the project. (#511, #572, #573)
+
+All changes in detail: https://github.com/MaStr/batcontrol/releases/tag/1.0.0
+
 # Release 0.11.0 - Released on 17.11.2026
 
 ## What's Changed

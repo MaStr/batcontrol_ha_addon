@@ -55,7 +55,7 @@ ENV TZ=UTC
 RUN mkdir -p /app /app/logs /app/config
 WORKDIR /app
 
-# The load profiles to all locations where it is needed
+# Example load profile; the fallback profile ships inside the wheel
 COPY --from=builder /batcontrol/config/load_profile_default.csv ./config/load_profile.csv
 
 COPY ../LICENSE  ./

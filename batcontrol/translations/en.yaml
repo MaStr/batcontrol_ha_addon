@@ -23,7 +23,7 @@ configuration:
   #   # password: YOUR-PASSWORD #
   utility:
     name: Utility
-    description: Details of your utility. API token is required for tibber. vat/ fees/ markup/ is required for awattar
+    description: Details of your utility. API token is required for tibber. vat/ fees/ markup/ is required for awattar. currency (default EUR) only labels the prices.
   #   # type: tibber
   #   # apikey: Zz-YOURAPIKEYYOURAPIKEYXXXXX # only required for tibber
   #   # vat: 0.20 # only required for awattar
