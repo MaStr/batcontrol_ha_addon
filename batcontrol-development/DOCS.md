@@ -141,7 +141,7 @@ each be switched off:
 `allow_full_battery_after`: 14 # Hour 0-23 by which the battery should be full (time rule). Set it to the hour your PV peak is over.
 `price_limit`: 0.05 # currency/kWh cheap-slot threshold for the price rule. Every value is a real threshold, including negative ones. To switch the price rule off, set `price_active: false` or leave `price_limit` empty.
 
-> **Changed in 0.11.1:** `price_limit: -1` no longer switches the price rule off. It is now a
+> **Changed in 1.0.0:** `price_limit: -1` no longer switches the price rule off. It is now a
 > real threshold of -1 per kWh, which matters for currencies where prices below -1 occur (SEK,
 > NOK). Saved options are kept on update, so if you stored `-1` to disable the rule, set
 > `price_active: false` or clear `price_limit`. `price_active` can also be switched at runtime
